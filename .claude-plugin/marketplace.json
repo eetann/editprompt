@@ -4,6 +4,9 @@
   "owner": {
     "name": "eetann"
   },
+  "metadata": {
+    "description": "Claude Code plugins for editprompt, a CLI for writing prompts in your own editor"
+  },
   "plugins": [
     {
       "name": "editprompt",
