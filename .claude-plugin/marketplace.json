@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "editprompt",
+  "owner": {
+    "name": "eetann"
+  },
+  "metadata": {
+    "description": "Claude Code plugins for editprompt, a CLI for writing prompts in your own editor"
+  },
+  "plugins": [
+    {
+      "name": "editprompt",
+      "description": "Let editprompt pull the draft or the suggestion from Claude Code's prompt box",
+      "source": "./claude-plugin"
+    }
+  ]
+}

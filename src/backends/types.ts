@@ -1,6 +1,7 @@
 /**
  * Per-pane state that editprompt keeps for a backend: which editor pane serves
- * which target panes, and the quote buffer collected for each target pane.
+ * which target panes, and the quote buffer and bridge socket kept for each
+ * target pane.
  *
  * Core logic (linking, resume, quote buffering) is written once against this
  * interface. A backend only decides where the state lives, for example in
@@ -30,6 +31,14 @@ export interface PaneStateStore {
   getQuote(targetPaneId: string): Promise<string>;
   setQuote(targetPaneId: string, text: string): Promise<void>;
   removeQuote(targetPaneId: string): Promise<void>;
+
+  /**
+   * The socket of the bridge running in a target pane (`editprompt bridge`),
+   * or "" when there is none. A stale path is possible after a crash.
+   */
+  getBridgeSocket(targetPaneId: string): Promise<string>;
+  setBridgeSocket(targetPaneId: string, socketPath: string): Promise<void>;
+  removeBridgeSocket(targetPaneId: string): Promise<void>;
 }
 
 export interface SplitPaneOptions {

@@ -68,6 +68,20 @@ describe("paneVariableStore", () => {
     // Pane variables die with the pane, so the editor marker is kept.
     expect(values.get("t3/editprompt_is_editor")).toBe("1");
   });
+
+  test("keeps the bridge socket in its own variable", async () => {
+    const { values, io } = createMemoryIO();
+    const store = paneVariableStore(io, "@editprompt_");
+
+    await store.setBridgeSocket("%1", "/run/user/1000/editprompt/bridge-1.sock");
+    expect(values.get("%1/@editprompt_bridge_socket")).toBe(
+      "/run/user/1000/editprompt/bridge-1.sock",
+    );
+    expect(await store.getBridgeSocket("%1")).toBe("/run/user/1000/editprompt/bridge-1.sock");
+
+    await store.removeBridgeSocket("%1");
+    expect(await store.getBridgeSocket("%1")).toBe("");
+  });
 });
 
 describe("confStore", () => {
@@ -106,6 +120,19 @@ describe("confStore", () => {
 
     await store.removeQuote("1");
     expect(conf.has("wezterm.targetPane.pane_1")).toBe(false);
+  });
+
+  test("keeps the bridge socket apart from the target pane record", async () => {
+    const store = confStore(() => "wezterm", { wholeTargetRecord: true });
+    await store.setBridgeSocket("1", "/tmp/bridge-1.sock");
+    await store.setEditorPaneId("1", "3");
+    await store.removeEditorPaneId("1");
+
+    expect(conf.get("wezterm.bridgeSocket.pane_1")).toBe("/tmp/bridge-1.sock");
+    expect(await store.getBridgeSocket("1")).toBe("/tmp/bridge-1.sock");
+
+    await store.removeBridgeSocket("1");
+    expect(conf.has("wezterm.bridgeSocket.pane_1")).toBe(false);
   });
 
   test("forgets an editor pane", async () => {

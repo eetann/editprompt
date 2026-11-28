@@ -36,5 +36,5 @@
     "builtin": true
   },
   "globals": {},
-  "ignorePatterns": ["opensrc/**"]
+  "ignorePatterns": ["opensrc/**", "claude-plugin/**"]
 }

@@ -27,6 +27,7 @@ A CLI tool that lets you write prompts for CLI tools using your favorite text ed
 - 🖥️ **Universal Terminal Support**: Works with any terminal via clipboard - no multiplexer required
 - 📤 **Send Without Closing**: Iterate on prompts without closing your editor
 - 📋 **Quote Buffering**: Collect text selections and send them as quoted replies
+- 📥 **Pull from Claude Code**: Bring the prompt you started typing in Claude Code into your editor
 - 📋 **Clipboard Fallback**: Automatically copies to clipboard if sending fails
 
 ## 📦 Installation
@@ -513,6 +514,33 @@ editprompt stash pop
 ```
 
 **Note:** The stash commands must be run from within an editprompt editor session (where `EDITPROMPT=1` is set). Stash data is associated with the target pane and persisted using the Conf library.
+
+### Pulling from Claude Code's Prompt Box
+
+Started typing a prompt in Claude Code and want to finish it in your editor? Run this from within your editor pane:
+
+```bash
+# Outputs to stdout
+editprompt pull
+
+# Leave the draft in Claude Code's prompt box
+editprompt pull --keep
+```
+
+`pull` outputs the draft typed in the target pane's prompt box and clears the box, so that sending the prompt back does not duplicate it. When nothing is typed, it outputs the suggestion Claude Code shows for your next prompt (the dim text you take with Tab), and leaves it there.
+
+This needs the editprompt plugin for Claude Code. The plugin is a Claude Code mod (function hooks), so Claude Code must have them enabled. Install it from this repository:
+
+```bash
+claude plugin marketplace add eetann/editprompt
+claude plugin install editprompt@editprompt
+```
+
+For each session, the plugin runs `editprompt bridge`, which listens on a socket in `$XDG_RUNTIME_DIR/editprompt` (or the temporary directory) and records it on the pane, so `pull` can ask Claude Code for the prompt box. It runs the `editprompt` command by default; set the plugin's `command` option to use another one, such as `node /path/to/editprompt/dist/index.js`. The option is split on spaces without a shell, but a leading `~` is expanded, so `mise -C ~/path/to/editprompt exec -- node dist/index.js` runs a local build with the Node.js version of the repository.
+
+When the bridge fails, the plugin shows a toast once and appends the full error to `error.log` in the plugin's data folder (`~/.claude/plugins/data/editprompt-editprompt/`).
+
+Codex CLI has no way for a plugin to read its prompt box yet, so `pull` works with Claude Code only.
 
 ### Environment Variables
 
