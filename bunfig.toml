@@ -1,2 +1,6 @@
+[install]
+# Supply chain protection: do not install versions published less than 3 days ago (bun does not merge this from ~/.bunfig.toml)
+minimumReleaseAge = 259200
+
 [test]
 root = "./test"

@@ -1,0 +1,5 @@
+# dev-playbook の scripts/playbook.sh が書く。手で直さない
+dev-notes 259c89cc9d1ad47d627fc7491ea68bbdda67d75ee066683dfaa6bd5aad4aca18
+npm-cli-release 34d2de1939acd19711a57ec15c4ec3aba987ac2b4e2c7a11626b884502203e0c
+playbook-feedback cb51f6038a9f1538e005c4f9462d47ab5f6be863f758e4795e7089c7b3f13c28
+use-gunshi-cli ac5272081a54ea85f2fa9952953cd516f664abaa31f464ce2115d713a54c85dc
