@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { HERDR_SEND_CHUNK_BYTES } from "../../src/config/constants";
 import { conf } from "../../src/modules/conf";
 import { herdrBackend } from "../../src/backends/herdr";
-import { sendContentToPane, sendKeyToPane } from "../../src/core/delivery";
+import { sendContentToPane } from "../../src/core/delivery";
 import {
   clearEditorLink,
   getEditorPaneId,
@@ -25,6 +25,7 @@ import {
   runCommandInPane,
   splitEditorPane,
 } from "../../src/modules/herdr";
+import { snapshotEnv } from "../helpers/env";
 
 interface HerdrRequest {
   id: string;
@@ -34,7 +35,7 @@ interface HerdrRequest {
 
 let server: Server | undefined;
 let tempDirectory: string | undefined;
-let originalEnv: NodeJS.ProcessEnv;
+let restoreEnv: () => void;
 
 async function startServer(
   handler: (request: HerdrRequest) => Record<string, unknown>,
@@ -70,13 +71,13 @@ async function startServer(
 }
 
 beforeEach(() => {
-  originalEnv = { ...process.env };
+  restoreEnv = snapshotEnv();
   process.env.HERDR_SOCKET_PATH = "/tmp/editprompt-herdr-test.sock";
   conf.clear();
 });
 
 afterEach(async () => {
-  process.env = originalEnv;
+  restoreEnv();
   if (server) {
     await new Promise<void>((resolve, reject) => {
       server?.close((error) => {
@@ -159,7 +160,7 @@ describe("Herdr pane API", () => {
     const content = "hello 'herdr'\n日本語";
 
     await sendContentToPane(herdrBackend, "w1:p2", content);
-    await sendKeyToPane(herdrBackend, "w1:p2", "enter", 0);
+    await herdrBackend.sendKey("w1:p2", "enter");
 
     expect(requests[0]).toMatchObject({
       method: "pane.send_text",

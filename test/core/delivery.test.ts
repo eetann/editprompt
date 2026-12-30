@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 import {
   focusFirstSuccessPane,
   handleContentDelivery,
@@ -6,6 +6,13 @@ import {
   sendKeyToPane,
 } from "../../src/core/delivery";
 import { createFakeBackend } from "../helpers/fakeBackend";
+
+// Missing from the installed @types/bun, though Bun implements it.
+declare module "bun:test" {
+  namespace jest {
+    function advanceTimersByTime(milliseconds: number): void;
+  }
+}
 
 describe("content delivery", () => {
   test("prepares the pane once and sends content in chunks", async () => {
@@ -43,9 +50,19 @@ describe("content delivery", () => {
   test("sends a key after the delay", async () => {
     const backend = createFakeBackend();
 
-    await sendKeyToPane(backend, "t1", "Enter", 0);
+    jest.useFakeTimers();
+    try {
+      const sent = sendKeyToPane(backend, "t1", "Enter", 500);
 
-    expect(backend.calls).toEqual([["sendKey", "t1", "Enter"]]);
+      jest.advanceTimersByTime(499);
+      expect(backend.calls).toEqual([]);
+
+      jest.advanceTimersByTime(1);
+      await sent;
+      expect(backend.calls).toEqual([["sendKey", "t1", "Enter"]]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test("reports panes that failed to receive content", async () => {

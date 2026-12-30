@@ -7,6 +7,7 @@ import { canSplitPane } from "../../src/backends/types";
 import { sendContentToPane } from "../../src/core/delivery";
 import { markAsEditorPane } from "../../src/core/link";
 import { conf } from "../../src/modules/conf";
+import { snapshotEnv } from "../helpers/env";
 
 // A fake terminal CLI: records each call's arguments and stdin, prints the
 // content of $FAKE_DIR/stdout, and exits with the status in $FAKE_DIR/exit.
@@ -23,7 +24,7 @@ exit 0
 
 let fakeDir: string;
 let fakeCli: string;
-let originalEnv: NodeJS.ProcessEnv;
+let restoreEnv: () => void;
 
 async function calls(): Promise<{ args: string[]; stdin: string }[]> {
   const names = (await readdir(join(fakeDir, "calls"))).filter((name) => name.endsWith(".argv"));
@@ -51,7 +52,7 @@ function spec(overrides: Record<string, unknown> = {}): Record<string, unknown> 
 
 beforeEach(async () => {
   conf.clear();
-  originalEnv = { ...process.env };
+  restoreEnv = snapshotEnv();
   fakeDir = await mkdtemp(join(tmpdir(), "editprompt-command-"));
   await mkdir(join(fakeDir, "calls"));
   fakeCli = join(fakeDir, "mytty");
@@ -62,7 +63,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  process.env = originalEnv;
+  restoreEnv();
   await rm(fakeDir, { recursive: true, force: true });
 });
 

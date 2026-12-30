@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+// loadUserConfig() imports c12 only when it runs, to keep startup fast. Load it
+// up front so that the first test's timeout does not cover the module load.
+import "c12";
 import { getBackend, hasBackend, unregisterBackend } from "../../src/backends/registry";
 import {
   getConfigDir,
@@ -10,6 +13,7 @@ import {
   mayUseConfiguredBackend,
   registerConfiguredBackends,
 } from "../../src/config/userConfig";
+import { snapshotEnv } from "../helpers/env";
 
 const BACKEND = {
   currentPane: { env: "MYTTY_PANE_ID" },
@@ -21,10 +25,10 @@ const BACKEND = {
 
 let root: string;
 let configDir: string;
-let originalEnv: NodeJS.ProcessEnv;
+let restoreEnv: () => void;
 
 beforeEach(async () => {
-  originalEnv = { ...process.env };
+  restoreEnv = snapshotEnv();
   root = await mkdtemp(join(tmpdir(), "editprompt-config-"));
   configDir = join(root, "config", "editprompt");
   await mkdir(configDir, { recursive: true });
@@ -34,7 +38,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  process.env = originalEnv;
+  restoreEnv();
   await rm(root, { recursive: true, force: true });
   for (const name of ["mytty", "othertty"]) {
     if (hasBackend(name)) {

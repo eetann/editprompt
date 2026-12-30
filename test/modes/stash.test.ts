@@ -1,9 +1,19 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { dropStash, getStashContent, getStashList, pushStash } from "../../src/modes/stash";
 import { conf } from "../../src/modules/conf";
 
+// Stash keys are timestamps, so the tests move a frozen clock between pushes
+// to get distinct, ordered keys.
+const START = Date.parse("2026-01-01T00:00:00.000Z");
+const LATER = START + 1;
+
 beforeEach(() => {
   conf.clear();
+  setSystemTime(START);
+});
+
+afterEach(() => {
+  setSystemTime();
 });
 
 describe("pushStash", () => {
@@ -25,6 +35,7 @@ describe("pushStash", () => {
     const content2 = "second prompt";
 
     const key1 = await pushStash(mux, targetPaneId, content1);
+    setSystemTime(LATER);
     const key2 = await pushStash(mux, targetPaneId, content2);
 
     const data = conf.get(`${mux}.targetPane.pane_${targetPaneId}.stash`);
@@ -69,7 +80,7 @@ describe("getStashList", () => {
     const targetPaneId = "123";
 
     const key1 = await pushStash(mux, targetPaneId, "first");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    setSystemTime(LATER);
     const key2 = await pushStash(mux, targetPaneId, "second");
 
     const result = getStashList(mux, targetPaneId);
@@ -87,7 +98,7 @@ describe("getStashContent", () => {
     const targetPaneId = "123";
 
     await pushStash(mux, targetPaneId, "first");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    setSystemTime(LATER);
     await pushStash(mux, targetPaneId, "second");
 
     const result = getStashContent(mux, targetPaneId);
@@ -100,7 +111,7 @@ describe("getStashContent", () => {
     const targetPaneId = "123";
 
     const key1 = await pushStash(mux, targetPaneId, "first");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    setSystemTime(LATER);
     await pushStash(mux, targetPaneId, "second");
 
     const result = getStashContent(mux, targetPaneId, key1);
@@ -124,7 +135,7 @@ describe("dropStash", () => {
     const targetPaneId = "123";
 
     const key1 = await pushStash(mux, targetPaneId, "first");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    setSystemTime(LATER);
     await pushStash(mux, targetPaneId, "second");
 
     const result = dropStash(mux, targetPaneId);
@@ -139,7 +150,7 @@ describe("dropStash", () => {
     const targetPaneId = "123";
 
     const key1 = await pushStash(mux, targetPaneId, "first");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    setSystemTime(LATER);
     const key2 = await pushStash(mux, targetPaneId, "second");
 
     const result = dropStash(mux, targetPaneId, key1);

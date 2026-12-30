@@ -1,38 +1,60 @@
-import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import * as childProcess from "node:child_process";
-import * as fsPromises from "node:fs/promises";
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import {
   getEditor,
   launchEditor,
   openEditorAndGetContent,
   readFileContent,
 } from "../../src/modules/editor";
+import { snapshotEnv } from "../helpers/env";
+import { useTempDir } from "../helpers/tempDir";
 
-async function cleanupTempFile(filePath: string): Promise<void> {
-  await rm(filePath, { force: true });
-  await rm(dirname(filePath), { recursive: true, force: true });
-}
+// A real executable standing in for the user's editor. It records its arguments
+// and the EDITPROMPT variable, writes the prepared content (if any) to the
+// file it was asked to edit, and exits with the prepared status.
+const FAKE_EDITOR = `#!/bin/sh
+dir="$(dirname "$0")"
+printf '%s\\n' "$@" > "$dir/argv"
+printf '%s' "$EDITPROMPT" > "$dir/editprompt-env"
+for file in "$@"; do :; done
+if [ -f "$dir/content" ]; then cat "$dir/content" > "$file"; fi
+if [ -f "$dir/exit" ]; then exit "$(cat "$dir/exit")"; fi
+`;
 
-// Snapshot the real modules before any test replaces them. mock.restore() does
-// not undo mock.module(), and a module mock outlives this file, so without
-// putting these back every later test file (such as rex.test.ts, which spawns
-// a fake CLI) would get the mocked spawn and readFile.
-const realChildProcess = { ...childProcess };
-const realFsPromises = { ...fsPromises };
+let tempDir: Awaited<ReturnType<typeof useTempDir>>;
+let restoreEnv: () => void;
+let editorDir: string;
+let editor: string;
+let promptFile: string;
 
-afterAll(() => {
-  void mock.module("node:child_process", () => realChildProcess);
-  void mock.module("node:fs/promises", () => realFsPromises);
+beforeEach(async () => {
+  restoreEnv = snapshotEnv();
+  tempDir = await useTempDir();
+  editorDir = join(tempDir.dir, "bin");
+  await mkdir(editorDir);
+  editor = join(editorDir, "fake-editor");
+  await writeFile(editor, FAKE_EDITOR);
+  await chmod(editor, 0o755);
+  promptFile = join(tempDir.dir, "test.md");
 });
 
-describe("Editor Module", () => {
-  beforeEach(() => {
-    // Reset all mocks
-    mock.restore();
-  });
+afterEach(async () => {
+  restoreEnv();
+  await tempDir.remove();
+});
 
+/** Reads the arguments of the last fake editor run, one per line. */
+async function editorArgs(): Promise<string[]> {
+  return (await readFile(join(editorDir, "argv"), "utf8")).split("\n").slice(0, -1);
+}
+
+async function editorEnv(): Promise<string> {
+  return readFile(join(editorDir, "editprompt-env"), "utf8");
+}
+
+describe("Editor Module", () => {
   describe("getEditor", () => {
     test("should return provided editor option", () => {
       const result = getEditor("nvim");
@@ -60,204 +82,123 @@ describe("Editor Module", () => {
 
   describe("launchEditor", () => {
     test("should spawn editor process successfully", async () => {
-      const mockProcess = {
-        on: mock((event: string, callback): void => {
-          if (event === "exit") {
-            // Simulate successful exit
-            setTimeout(() => callback(0), 10);
-          }
-        }),
-      };
+      await launchEditor(editor, promptFile);
 
-      const spawnMock = mock(() => mockProcess);
-      void mock.module("node:child_process", () => ({
-        spawn: spawnMock,
-      }));
+      expect(await editorArgs()).toEqual([promptFile]);
+      expect(await editorEnv()).toBe("1");
+    });
 
-      expect(launchEditor("vim", "/tmp/test.md")).resolves.toBeUndefined();
-      expect(spawnMock).toHaveBeenCalledWith("vim", ["/tmp/test.md"], {
-        stdio: "inherit",
-        shell: true,
-        env: expect.objectContaining({
-          EDITPROMPT: "1",
-        }),
-      });
+    test("should run the editor through a shell so that it can have arguments", async () => {
+      await launchEditor(`${editor} --wait "two words"`, promptFile);
+
+      expect(await editorArgs()).toEqual(["--wait", "two words", promptFile]);
+    });
+
+    test("should connect the editor to the terminal of editprompt", async () => {
+      // cat echoes the prompt file and then its standard input, both of which
+      // only work when the editor inherits the streams of its parent.
+      await writeFile(promptFile, "from the file\n");
+      const child = Bun.spawn(
+        [
+          process.execPath,
+          join(import.meta.dir, "../fixtures/launch-editor.ts"),
+          "cat -",
+          promptFile,
+        ],
+        { stdin: new Blob(["from the terminal\n"]), stdout: "pipe" },
+      );
+
+      expect(await new Response(child.stdout).text()).toBe("from the terminal\nfrom the file\n");
+      expect(await child.exited).toBe(0);
     });
 
     test("should reject when editor process fails", async () => {
-      const mockProcess = {
-        on: mock((event: string, callback) => {
-          if (event === "error") {
-            setTimeout(() => callback(new Error("Editor not found")), 10);
-          }
-        }),
-      };
+      // The editor runs through a shell, so this happens only when the shell
+      // itself cannot start, which a test cannot bring about.
+      const failed = new childProcess.ChildProcess();
+      // oxlint-disable-next-line landmines/no-test-doubles -- a shell that cannot start cannot be reproduced with a real process
+      const spawnSpy = spyOn(childProcess, "spawn").mockReturnValue(failed as never);
+      try {
+        const result = launchEditor(editor, promptFile).catch((e: unknown) => e);
+        failed.emit("error", new Error("Editor not found"));
 
-      const spawnMock = mock(() => mockProcess);
-      void mock.module("node:child_process", () => ({
-        spawn: spawnMock,
-      }));
+        expect(await result).toEqual(new Error("Failed to launch editor: Editor not found"));
+      } finally {
+        spawnSpy.mockRestore();
+      }
+    });
 
-      expect(launchEditor("nonexistent-editor", "/tmp/test.md")).rejects.toThrow(
-        "Failed to launch editor: Editor not found",
+    test("should reject when the editor does not exist", async () => {
+      const missing = join(editorDir, "nonexistent-editor");
+
+      const error = await launchEditor(`${missing} 2>/dev/null`, promptFile).catch(
+        (e: unknown) => e,
       );
+
+      expect(error).toEqual(new Error("Editor exited with code: 127"));
     });
 
     test("should reject when editor exits with non-zero code", async () => {
-      const mockProcess = {
-        on: mock((event: string, callback) => {
-          if (event === "exit") {
-            setTimeout(() => callback(1), 10);
-          }
-        }),
-      };
+      await writeFile(join(editorDir, "exit"), "1");
 
-      const spawnMock = mock(() => mockProcess);
-      void mock.module("node:child_process", () => ({
-        spawn: spawnMock,
-      }));
+      const error = await launchEditor(editor, promptFile).catch((e: unknown) => e);
 
-      expect(launchEditor("vim", "/tmp/test.md")).rejects.toThrow("Editor exited with code: 1");
+      expect(error).toEqual(new Error("Editor exited with code: 1"));
     });
   });
 
   describe("readFileContent", () => {
     test("should read and trim file content", async () => {
-      const readFileMock = mock(() => Promise.resolve("Hello World\n"));
-      void mock.module("node:fs/promises", () => ({
-        readFile: readFileMock,
-      }));
+      await writeFile(promptFile, "Hello World\n");
 
-      const result = await readFileContent("/tmp/test.md");
-      expect(result).toBe("Hello World");
-      expect(readFileMock).toHaveBeenCalledWith("/tmp/test.md", "utf-8");
+      expect(await readFileContent(promptFile)).toBe("Hello World");
     });
 
     test("should throw error when file read fails", async () => {
-      const readFileMock = mock(() => Promise.reject(new Error("File not found")));
-      void mock.module("node:fs/promises", () => ({
-        readFile: readFileMock,
-      }));
-
-      expect(readFileContent("/tmp/nonexistent.md")).rejects.toThrow(
-        "Failed to read file: File not found",
+      const error = await readFileContent(join(tempDir.dir, "nonexistent.md")).catch(
+        (e: unknown) => e,
       );
+
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toStartWith("Failed to read file: ENOENT");
     });
 
     test("should add space when content ends with @-prefixed string", async () => {
-      const readFileMock = mock(() => Promise.resolve("foo\n@path/to/file\n"));
-      void mock.module("node:fs/promises", () => ({
-        readFile: readFileMock,
-      }));
+      await writeFile(promptFile, "foo\n@path/to/file\n");
 
-      const result = await readFileContent("/tmp/test.md");
-      expect(result).toBe("foo\n@path/to/file ");
+      expect(await readFileContent(promptFile)).toBe("foo\n@path/to/file ");
     });
 
     test("should add space when line ends with @-prefixed string in middle", async () => {
-      const readFileMock = mock(() => Promise.resolve("foo\nbar @path/to/file\n"));
-      void mock.module("node:fs/promises", () => ({
-        readFile: readFileMock,
-      }));
+      await writeFile(promptFile, "foo\nbar @path/to/file\n");
 
-      const result = await readFileContent("/tmp/test.md");
-      expect(result).toBe("foo\nbar @path/to/file ");
+      expect(await readFileContent(promptFile)).toBe("foo\nbar @path/to/file ");
     });
 
     test("should not add space when @ appears in middle lines but not at the end", async () => {
-      const readFileMock = mock(() => Promise.resolve("foo @path/to/file\nbar\n"));
-      void mock.module("node:fs/promises", () => ({
-        readFile: readFileMock,
-      }));
+      await writeFile(promptFile, "foo @path/to/file\nbar\n");
 
-      const result = await readFileContent("/tmp/test.md");
-      expect(result).toBe("foo @path/to/file\nbar");
+      expect(await readFileContent(promptFile)).toBe("foo @path/to/file\nbar");
     });
   });
 
   describe("openEditorAndGetContent", () => {
     test("should complete full editor workflow successfully", async () => {
-      let tempFilePath: string | undefined;
+      await writeFile(join(editorDir, "content"), "Test content\n");
 
-      const spawnMock = mock((_editor: string, args: string[]) => {
-        tempFilePath = args[0];
-        return {
-          on: mock((event: string, callback) => {
-            if (event === "exit") {
-              setTimeout(() => callback(0), 10);
-            }
-          }),
-        };
-      });
-      void mock.module("node:child_process", () => ({
-        spawn: spawnMock,
-      }));
+      expect(await openEditorAndGetContent(editor)).toBe("Test content");
 
-      const readFileMock = mock(() => Promise.resolve("Test content"));
-      void mock.module("node:fs/promises", () => ({
-        mkdir,
-        readFile: readFileMock,
-        rm,
-        writeFile,
-      }));
-
-      try {
-        const result = await openEditorAndGetContent("vim");
-        expect(result).toBe("Test content");
-        expect(spawnMock).toHaveBeenCalledWith("vim", [expect.any(String)], {
-          stdio: "inherit",
-          shell: true,
-          env: expect.objectContaining({
-            EDITPROMPT: "1",
-          }),
-        });
-      } finally {
-        if (tempFilePath) {
-          await cleanupTempFile(tempFilePath);
-        }
-      }
+      const args = await editorArgs();
+      expect(args).toHaveLength(1);
+      expect(dirname(args[0] as string)).toBe(join(tempDir.dir, "editprompt-prompts"));
+      expect(await editorEnv()).toBe("1");
     });
 
-    test("should throw error when no content is entered", async () => {
-      let tempFilePath: string | undefined;
+    test("should return an empty string when no content is entered", async () => {
+      expect(await openEditorAndGetContent(editor)).toBe("");
 
-      const spawnMock = mock((_editor: string, args: string[]) => {
-        tempFilePath = args[0];
-        return {
-          on: mock((event: string, callback) => {
-            if (event === "exit") {
-              setTimeout(() => callback(0), 10);
-            }
-          }),
-        };
-      });
-      void mock.module("node:child_process", () => ({
-        spawn: spawnMock,
-      }));
-
-      const readFileMock = mock(() => Promise.resolve(""));
-      void mock.module("node:fs/promises", () => ({
-        mkdir,
-        readFile: readFileMock,
-        rm,
-        writeFile,
-      }));
-
-      try {
-        const result = await openEditorAndGetContent("vim");
-        expect(result).toBe("");
-        expect(spawnMock).toHaveBeenCalledWith("vim", [expect.any(String)], {
-          stdio: "inherit",
-          shell: true,
-          env: expect.objectContaining({
-            EDITPROMPT: "1",
-          }),
-        });
-      } finally {
-        if (tempFilePath) {
-          await cleanupTempFile(tempFilePath);
-        }
-      }
+      expect(await editorArgs()).toHaveLength(1);
+      expect(await editorEnv()).toBe("1");
     });
   });
 });

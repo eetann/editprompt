@@ -118,7 +118,7 @@ describe("pullPrompts", () => {
 
     const error = await pullPrompts(backend, ["t1"], false).catch((error: unknown) => error);
     expect(error).toEqual(new Error("The agent did not answer"));
-  }, 10000);
+  });
 });
 
 describe("runBridge", () => {

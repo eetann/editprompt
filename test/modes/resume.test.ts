@@ -1,13 +1,13 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { registerBackend, unregisterBackend } from "../../src/backends/registry";
 import type { MuxBackend } from "../../src/backends/types";
 import { markAsEditorPane } from "../../src/core/link";
 import { runResumeMode } from "../../src/modes/resume";
 import { createFakeBackend } from "../helpers/fakeBackend";
+import { ExitError, trapExit } from "../helpers/trapExit";
 
 const NAME = "fake-resume";
-const originalExit = process.exit.bind(process);
-let exitMock: ReturnType<typeof mock>;
+let exitSpy: ReturnType<typeof trapExit>;
 
 async function setup(overrides: Partial<MuxBackend>) {
   const focusError = new Error("focus failed");
@@ -25,15 +25,12 @@ async function setup(overrides: Partial<MuxBackend>) {
 }
 
 beforeEach(() => {
-  exitMock = mock(() => {
-    throw new Error("exit");
-  });
-  process.exit = exitMock as never;
+  exitSpy = trapExit();
 });
 
 afterEach(() => {
   unregisterBackend(NAME);
-  process.exit = originalExit;
+  exitSpy.mockRestore();
 });
 
 describe("runResumeMode error handling", () => {
@@ -43,15 +40,16 @@ describe("runResumeMode error handling", () => {
     const error = await runResumeMode("t1", NAME).catch((e: unknown) => e);
 
     expect(error).toBe(focusError);
-    expect(exitMock).not.toHaveBeenCalled();
+    expect(exitSpy).not.toHaveBeenCalled();
   });
 
   test("exits 1 quietly on an editor focus failure (WezTerm, niwaterm)", async () => {
     await setup({ quietResumeErrors: "editorFocus" });
 
-    await runResumeMode("t1", NAME).catch(() => {});
+    const error = await runResumeMode("t1", NAME).catch((e: unknown) => e);
 
-    expect(exitMock).toHaveBeenCalledWith(1);
+    expect(error).toEqual(new ExitError(1));
+    expect(exitSpy.mock.calls).toEqual([[1]]);
   });
 
   test("lets other errors surface with editorFocus", async () => {
@@ -64,7 +62,7 @@ describe("runResumeMode error handling", () => {
     });
 
     expect(await runResumeMode("t1", NAME).catch((e: unknown) => e)).toBe(paneError);
-    expect(exitMock).not.toHaveBeenCalled();
+    expect(exitSpy).not.toHaveBeenCalled();
   });
 
   test("exits 1 quietly on any failure (Herdr, Rex)", async () => {
@@ -75,8 +73,9 @@ describe("runResumeMode error handling", () => {
       },
     });
 
-    await runResumeMode("t1", NAME).catch(() => {});
+    const error = await runResumeMode("t1", NAME).catch((e: unknown) => e);
 
-    expect(exitMock).toHaveBeenCalledWith(1);
+    expect(error).toEqual(new ExitError(1));
+    expect(exitSpy.mock.calls).toEqual([[1]]);
   });
 });

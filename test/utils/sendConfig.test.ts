@@ -1,16 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readSendConfig } from "../../src/utils/sendConfig";
+import { snapshotEnv } from "../helpers/env";
 
 describe("readSendConfig", () => {
-  let originalEnv: NodeJS.ProcessEnv;
+  let restoreEnv: () => void;
 
   beforeEach(() => {
     // Backup environment variables
-    originalEnv = { ...process.env };
+    restoreEnv = snapshotEnv();
   });
 
   afterEach(() => {
-    process.env = originalEnv;
+    restoreEnv();
   });
 
   test("reads all environment variables when set", () => {

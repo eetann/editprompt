@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { REX_SEND_CHUNK_BYTES } from "../../src/config/constants";
 import { conf } from "../../src/modules/conf";
 import { rexBackend } from "../../src/backends/rex";
-import { sendContentToPane, sendKeyToPane } from "../../src/core/delivery";
+import { sendContentToPane } from "../../src/core/delivery";
 import {
   clearEditorLink,
   getEditorPaneId,
@@ -16,6 +16,7 @@ import {
 import { appendQuote } from "../../src/core/quote";
 import { switchEditorFocus } from "../../src/core/resume";
 import { checkPaneExists, focusPane, getCurrentPaneId } from "../../src/modules/rex";
+import { snapshotEnv } from "../helpers/env";
 
 const SESSION = "session:01a18b8b-f941-77a1-a135-5b96ea5827fb";
 const EDITOR_PANE = "block:01a18b8b-f942-717a-b4c5-f2f397bf64cb";
@@ -43,7 +44,7 @@ interface Call {
 }
 
 let fakeDir: string;
-let originalEnv: NodeJS.ProcessEnv;
+let restoreEnv: () => void;
 
 async function calls(): Promise<Call[]> {
   const names = (await readdir(join(fakeDir, "calls"))).filter((name) => name.endsWith(".argv"));
@@ -65,7 +66,7 @@ async function failNextCalls(status = 3): Promise<void> {
 
 beforeEach(async () => {
   conf.clear();
-  originalEnv = { ...process.env };
+  restoreEnv = snapshotEnv();
   fakeDir = await mkdtemp(join(tmpdir(), "editprompt-rex-"));
   await mkdir(join(fakeDir, "calls"));
   const binDir = join(fakeDir, "bin");
@@ -81,7 +82,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  process.env = originalEnv;
+  restoreEnv();
   await rm(fakeDir, { recursive: true, force: true });
 });
 
@@ -134,7 +135,7 @@ describe("Rex pane API", () => {
 
   test("never asks the CLI to autostart a server", async () => {
     await focusPane(TARGET_PANE);
-    await sendKeyToPane(rexBackend, TARGET_PANE, "enter", 0);
+    await rexBackend.sendKey(TARGET_PANE, "enter");
     await sendContentToPane(rexBackend, TARGET_PANE, "hello");
 
     for (const call of await calls()) {
@@ -177,7 +178,7 @@ describe("Rex pane API", () => {
   });
 
   test("sends a key through send-key", async () => {
-    await sendKeyToPane(rexBackend, TARGET_PANE, "enter", 0);
+    await rexBackend.sendKey(TARGET_PANE, "enter");
 
     const [call] = await calls();
     expect(call?.args).toEqual(["--autostart=false", "send-key", "-b", TARGET_PANE, "enter"]);

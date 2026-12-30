@@ -1,14 +1,16 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { registerBackend, unregisterBackend } from "../../src/backends/registry";
 import { markAsEditorPane } from "../../src/core/link";
 import { runPressMode } from "../../src/modes/press";
 import { createFakeBackend, type FakeBackend } from "../helpers/fakeBackend";
+import { ExitError, trapExit } from "../helpers/trapExit";
 
 let backend: FakeBackend;
-const originalExit = process.exit.bind(process);
+let exitSpy: ReturnType<typeof trapExit>;
 
 describe("runPressMode", () => {
   beforeEach(async () => {
+    exitSpy = trapExit();
     backend = createFakeBackend("fake-press");
     registerBackend(backend);
     await markAsEditorPane(backend, "editor", ["t1", "t2"]);
@@ -21,16 +23,15 @@ describe("runPressMode", () => {
   afterEach(() => {
     unregisterBackend("fake-press");
     delete process.env.EDITPROMPT_MUX;
-    process.exit = originalExit;
+    exitSpy.mockRestore();
   });
 
   test("should exit with error when key is empty", async () => {
-    const mockExit = mock(() => {});
-    process.exit = mockExit as never;
+    const error = await runPressMode("", 0).catch((e: unknown) => e);
 
-    await runPressMode("", 0);
-
-    expect(mockExit).toHaveBeenCalledWith(1);
+    expect(error).toEqual(new ExitError(1));
+    expect(exitSpy.mock.calls).toEqual([[1]]);
+    expect(backend.calls).toEqual([]);
   });
 
   test("should send key to all target panes", async () => {
@@ -43,22 +44,16 @@ describe("runPressMode", () => {
   });
 
   test("should exit with error when the current pane is not an editor pane", async () => {
-    const mockExit = mock(() => {
-      throw new Error("exit");
-    });
-    process.exit = mockExit as never;
     backend.currentPaneId = "t1";
 
     const error = await runPressMode("Tab", 0).catch((e: unknown) => e);
 
-    expect(error).toEqual(new Error("exit"));
-    expect(mockExit).toHaveBeenCalledWith(1);
+    expect(error).toEqual(new ExitError(1));
+    expect(exitSpy.mock.calls).toEqual([[1]]);
     expect(backend.calls).toEqual([]);
   });
 
   test("should exit with error when all panes fail", async () => {
-    const mockExit = mock(() => {});
-    process.exit = mockExit as never;
     const failing = createFakeBackend("fake-press-failing", {
       sendKey: async () => {
         throw new Error("pane not found");
@@ -68,13 +63,15 @@ describe("runPressMode", () => {
     await markAsEditorPane(failing, "editor", ["t1", "t2"]);
     process.env.EDITPROMPT_MUX = "fake-press-failing";
 
+    let error: unknown;
     try {
-      await runPressMode("Tab", 0);
+      error = await runPressMode("Tab", 0).catch((e: unknown) => e);
     } finally {
       unregisterBackend("fake-press-failing");
     }
 
-    expect(mockExit).toHaveBeenCalledWith(1);
+    expect(error).toEqual(new ExitError(1));
+    expect(exitSpy.mock.calls).toEqual([[1]]);
   });
 
   test("should not change focus after sending key", async () => {
