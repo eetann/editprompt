@@ -25,14 +25,28 @@ jobs:
           node-version: "24.x"
           registry-url: "https://registry.npmjs.org"
 
+      - name: Verify tag matches package.json version
+        # Prevent publishing when the tag and package.json version differ
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          pkg_version="$(node -p "require('./package.json').version")"
+          if [ "$tag_version" != "$pkg_version" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} != package.json version ${pkg_version}"
+            exit 1
+          fi
+
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
       - name: Run tests
         run: bun test
 
       - name: Build the project
         run: bun run build
+
+      - name: Lint package contents (publint)
+        # Catch mistakes in exports, bin and files before publishing
+        run: bunx publint@0.3.24
 
       - name: Publish to npm
         # Authentication will be done via OIDC, not NPM_TOKEN
