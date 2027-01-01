@@ -50,10 +50,10 @@
     "test:watch": "bun test --watch"
   },
   "dependencies": {
-    "@logtape/logtape": "^2.0.2",
+    "@logtape/logtape": "^2.4.3",
     "c12": "^3.3.4",
-    "clipboardy": "^4.0.0",
-    "conf": "^15.0.2",
+    "clipboardy": "^5.3.2",
+    "conf": "^16.0.0",
     "gunshi": "^0.37.3"
   },
   "devDependencies": {
