@@ -114,8 +114,9 @@ export const inputCommand = define({
       verbose: Boolean(ctx.values.verbose),
       logFile: ctx.values["log-file"] as string | undefined,
     });
-    // Get content from positional arguments or after --
-    const rawContent = extractRawContent(ctx.rest, ctx.positionals);
+    // Get content from positional arguments or after --.
+    // Skip "input" itself in positionals (gunshi includes subcommand name)
+    const rawContent = extractRawContent(ctx.rest, ctx.positionals.slice(1));
 
     if (rawContent === undefined) {
       logger.error("Content is required for input command");

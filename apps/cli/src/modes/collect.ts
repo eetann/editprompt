@@ -125,7 +125,8 @@ export const collectCommand = define({
     // Most backends pass the selection as an argument; tmux pipes it to stdin.
     let rawContent: string | undefined;
     if (getBackend(mux).collectInput === "argument") {
-      rawContent = extractRawContent(ctx.rest, ctx.positionals);
+      // Skip "collect" itself in positionals (gunshi includes subcommand name)
+      rawContent = extractRawContent(ctx.rest, ctx.positionals.slice(1));
       if (rawContent === undefined) {
         logger.error(
           `Text content is required for collect mode with ${mux}. Use: editprompt collect --mux ${mux} --target-pane <id> -- "<text>"`,

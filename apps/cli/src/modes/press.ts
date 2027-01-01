@@ -59,7 +59,8 @@ export const pressCommand = define({
       logFile: ctx.values["log-file"] as string | undefined,
     });
 
-    const key = extractRawContent(ctx.rest, ctx.positionals);
+    // Skip "press" itself in positionals (gunshi includes subcommand name)
+    const key = extractRawContent(ctx.rest, ctx.positionals.slice(1));
 
     if (key === undefined || key === "") {
       logger.error("Key is required for press command");
