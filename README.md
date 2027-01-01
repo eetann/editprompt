@@ -32,6 +32,8 @@ A CLI tool that lets you write prompts for CLI tools using your favorite text ed
 
 ## 📦 Installation
 
+editprompt requires Node.js 22 or later.
+
 ```bash
 # Install globally via npm
 npm install -g editprompt

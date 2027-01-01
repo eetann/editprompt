@@ -1,5 +1,7 @@
 ## 🔧 Development
 
+Development uses the Node.js version in `mise.toml`, which is newer than the minimum for users (`engines` in `package.json`).
+
 ```bash
 git clone https://github.com/eetann/editprompt.git
 cd editprompt
