@@ -10,6 +10,8 @@ User-facing behavior is documented in `README.md`. Read it before changing a sub
 
 ## Commands
 
+Run these at the repository root (a bun workspace).
+
 - `bun run build` - Build with tsdown
 - `bun run test` - Run tests (bun test)
 - `bun run lint` / `bun run lint:fix` - oxlint and oxfmt
@@ -32,6 +34,10 @@ bun run lint && bun run typecheck && bun run test && bun run build
 - Formatting is whatever oxfmt produces; do not format by hand
 
 ## Architecture
+
+`apps/cli` is the CLI, published to npm as `editprompt`; its version is the one a release tags. `packages/` is only for code used by two or more apps. `claude-plugin/` stays at the root.
+
+Paths below starting with `src/` or `test/` are relative to `apps/cli`.
 
 ```
 src/index.ts      CLI entry (gunshi); registers configured backends, then dispatches subcommands
@@ -60,7 +66,7 @@ Rules that the code relies on:
 
 ## Testing
 
-Tests live in `test/`, mirroring `src/`. Logic in `src/core/` and `src/modes/` is tested against `test/helpers/fakeBackend.ts` instead of a real multiplexer.
+Tests live in `apps/cli/test/`, mirroring `src/`. Logic in `src/core/` and `src/modes/` is tested against `test/helpers/fakeBackend.ts` instead of a real multiplexer.
 
 ## Docs
 

@@ -3,7 +3,22 @@
   "configVersion": 0,
   "workspaces": {
     "": {
+      "name": "editprompt-monorepo",
+      "devDependencies": {
+        "@interfere/landmines": "^0.5.0",
+        "bumpp": "^12.3.0",
+        "oxfmt": "^0.85.0",
+        "oxlint": "^1.100.0",
+        "oxlint-tsgolint": "^7.1.2000",
+        "typescript": "^7.1.2",
+      },
+    },
+    "apps/cli": {
       "name": "editprompt",
+      "version": "2.1.0",
+      "bin": {
+        "editprompt": "./dist/index.js",
+      },
       "dependencies": {
         "@logtape/logtape": "^2.4.3",
         "c12": "^3.3.4",
@@ -12,15 +27,9 @@
         "gunshi": "^0.37.3",
       },
       "devDependencies": {
-        "@interfere/landmines": "^0.5.0",
         "@types/bun": "^1.5.0",
         "@types/node": "^22.20.8",
-        "bumpp": "^12.3.0",
-        "oxfmt": "^0.85.0",
-        "oxlint": "^1.100.0",
-        "oxlint-tsgolint": "^7.1.2000",
         "tsdown": "^0.23.13",
-        "typescript": "^7.1.2",
       },
     },
   },
@@ -314,6 +323,8 @@
     "dot-prop": ["dot-prop@10.2.0", "", { "dependencies": { "type-fest": "^5.0.0" } }, "sha512-BTJ9aZYL3vCfZlZOBLy9v8TUqWGQ0pzFnygKwFZt5udj6viBoFIBviKPUoZLDCPn1FoXffv6McQFDenrm5Krfw=="],
 
     "dotenv": ["dotenv@17.4.2", "", {}, "sha512-nI4U3TottKAcAD9LLud4Cb7b2QztQMUEfHbvhTH09bqXTxnSie8WnjPALV/WMCrJZ6UV/qHJ6L03OqO3LcdYZw=="],
+
+    "editprompt": ["editprompt@workspace:apps/cli"],
 
     "empathic": ["empathic@2.1.0", "", {}, "sha512-AnfC1ATldl49/cvZdLPDjBfrRNwbDO05aibiOtzQu3qtlbJtomNLhF30HEtn/7iBz50dlMECqATo3fG0LrdEgw=="],
 
