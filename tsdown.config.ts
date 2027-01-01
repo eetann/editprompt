@@ -6,6 +6,6 @@ export default defineConfig({
   platform: "node",
   fixedExtension: false,
   dts: {
-    oxc: true,
+    generator: "oxc",
   },
 });

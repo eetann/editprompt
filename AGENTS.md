@@ -13,7 +13,7 @@ User-facing behavior is documented in `README.md`. Read it before changing a sub
 - `bun run build` - Build with tsdown
 - `bun run test` - Run tests (bun test)
 - `bun run lint` / `bun run lint:fix` - oxlint and oxfmt
-- `bun run typecheck` - Type check with tsgo
+- `bun run typecheck` - Type check with tsc
 
 ## Branches and checks
 

@@ -56,7 +56,7 @@ describe("resolveEditorContext", () => {
   test("rejects a pane that is not an editor pane", async () => {
     const backend = createFakeBackend();
 
-    expect(resolveEditorContext(backend)).rejects.toThrow(
+    await expect(resolveEditorContext(backend)).rejects.toThrow(
       new EditorContextError("Current pane is not an editor pane"),
     );
   });
@@ -65,7 +65,7 @@ describe("resolveEditorContext", () => {
     const backend = createFakeBackend();
     await markAsEditorPane(backend, "editor", []);
 
-    expect(resolveEditorContext(backend)).rejects.toThrow(
+    await expect(resolveEditorContext(backend)).rejects.toThrow(
       "No target panes registered for this editor pane",
     );
   });

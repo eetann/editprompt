@@ -119,7 +119,7 @@ describe("command backend transport", () => {
     expect(await createCommandBackend("mytty", spec()).getCurrentPaneId()).toBe("7");
 
     delete process.env.MYTTY_PANE_ID;
-    expect(createCommandBackend("mytty", spec()).getCurrentPaneId()).rejects.toThrow(
+    await expect(createCommandBackend("mytty", spec()).getCurrentPaneId()).rejects.toThrow(
       "MYTTY_PANE_ID is not set",
     );
 
@@ -143,7 +143,7 @@ describe("command backend transport", () => {
     await writeFile(join(fakeDir, "exit"), "3");
     const backend = createCommandBackend("mytty", spec());
 
-    expect(backend.focusPane("1")).rejects.toThrow("backends.mytty.focus exited with 3");
+    await expect(backend.focusPane("1")).rejects.toThrow("backends.mytty.focus exited with 3");
   });
 
   test("detects its environment from the configured variable", () => {
