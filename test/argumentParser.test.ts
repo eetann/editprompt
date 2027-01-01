@@ -30,12 +30,12 @@ describe("extractRawContent (e2e with -- separator)", () => {
     expect(output).toBe("hello world");
   });
 
-  test('test-cli.ts "foo --bar" (without --) treats --bar as option and returns undefined', async () => {
+  test('test-cli.ts "foo --bar" (without --) keeps the quoted argument as content', async () => {
     const result = await $`bun run test/fixtures/test-cli.ts -- "foo --bar"`.nothrow();
     const output = result.stdout.toString().trim();
 
-    // --bar is treated as an option, so no content is extracted
-    expect(output).toBe("undefined");
+    // A single argument that only contains "--" in the middle is not an option
+    expect(output).toBe("foo --bar");
   });
 
   test("test-cli.ts -- (empty content) should return undefined", async () => {

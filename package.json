@@ -54,7 +54,7 @@
     "c12": "^3.3.4",
     "clipboardy": "^4.0.0",
     "conf": "^15.0.2",
-    "gunshi": "^0.29.2"
+    "gunshi": "^0.37.3"
   },
   "devDependencies": {
     "@interfere/landmines": "^0.5.0",
