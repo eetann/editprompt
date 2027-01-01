@@ -94,6 +94,14 @@ describe("Editor Module", () => {
       expect(await editorArgs()).toEqual(["--wait", "two words", promptFile]);
     });
 
+    test("should pass a path with spaces and shell characters as one argument", async () => {
+      const path = join(tempDir.dir, 'it\'s a "$HOME" & `true`; prompt.md');
+
+      await launchEditor(editor, path);
+
+      expect(await editorArgs()).toEqual([path]);
+    });
+
     test("should connect the editor to the terminal of editprompt", async () => {
       // cat echoes the prompt file and then its standard input, both of which
       // only work when the editor inherits the streams of its parent.

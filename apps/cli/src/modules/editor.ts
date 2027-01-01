@@ -10,6 +10,14 @@ export function getEditor(editorOption?: string): string {
   return editorOption || process.env.EDITOR || DEFAULT_EDITOR;
 }
 
+// The editor runs through a shell so that it can have arguments (`code --wait`).
+// Node does not escape arguments passed along with `shell: true` and warns about
+// it (DEP0190), so the path is quoted into the command line here.
+function quotePath(path: string): string {
+  // cmd.exe has no single quotes, and a Windows path cannot contain a double quote.
+  return process.platform === "win32" ? `"${path}"` : `'${path.replace(/'/g, "'\\''")}'`;
+}
+
 export async function launchEditor(
   editor: string,
   filePath: string,
@@ -31,7 +39,7 @@ export async function launchEditor(
       ...envVars, // ユーザー指定の環境変数
     };
 
-    const editorProcess = spawn(editor, [filePath], {
+    const editorProcess = spawn(`${editor} ${quotePath(filePath)}`, {
       stdio: "inherit",
       shell: true,
       env: processEnv,
