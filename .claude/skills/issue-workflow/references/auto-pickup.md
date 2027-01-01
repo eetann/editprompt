@@ -4,7 +4,7 @@
 
 取り込み先のブランチは、SKILL.md の「取り込み先のブランチ」で決める。
 
-Claude Code の定期実行（クラウドの scheduled tasks）から、`ai:ready` の Issue を進める手順。人はその場にいない前提で動く。
+Claude Code の定期実行（クラウドの scheduled tasks）から、`ai:ready` の Issue を進める手順。人はその場にいない前提で動く。`ai:ready-mac` の Issue はクラウドでは拾わず、Mac の定期タスクが [mac-pickup.md](mac-pickup.md) の手順で進める。
 
 定期実行はリポジトリごとに1つ作る。1回の実行で進めるのは1件だけにし、数をこなすときは実行の回数を増やす。Issue ごとにセッションが分かれ、どの質問への返信かで迷わない。
 
