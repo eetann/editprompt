@@ -15,7 +15,15 @@ User-facing behavior is documented in `README.md`. Read it before changing a sub
 - `bun run lint` / `bun run lint:fix` - oxlint and oxfmt
 - `bun run typecheck` - Type check with tsgo
 
-CI runs lint, typecheck, test and build. Run them before finishing a change.
+## Branches and checks
+
+Development changes go into `dev`. `main` matches the published version and is updated from `dev` only when releasing.
+
+Before pushing to `dev`, run the same checks as CI, in this order:
+
+```bash
+bun run lint && bun run typecheck && bun run test && bun run build
+```
 
 ## Conventions
 
