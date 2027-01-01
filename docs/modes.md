@@ -23,6 +23,12 @@ Stash always uses Conf, whatever the backend.
 
 A link can outlive the pane it points to: Conf entries are never cleaned up by the terminal, and a target pane keeps its pane variable after the editor pane closes. `resume` therefore checks that a pane exists before focusing it. From a target pane it forgets the link when the editor pane is gone; from an editor pane it focuses the first target pane that still exists.
 
+## Where prompt files live
+
+Prompt files go to `$XDG_STATE_HOME/editprompt/prompts/<pid>/` (`~/.local/state` by default), not to the system temporary directory. Every day macOS deletes files left untouched for more than 3 days from `/tmp` (`/usr/libexec/tmp_cleaner`), and it also cleans old files from the per-user `$TMPDIR` (`dirhelper`). `tmp_cleaner` only looks at timestamps, not at whether an editor has the file open. Opening a file does not protect it, because editors read it once and close it.
+
+Nothing else cleans the new location, so `open` deletes files last written more than 30 days ago. The directory is named after the editprompt process, so that files of an editor that is still open are kept however old they are.
+
 ## tmux
 
 - `run-shell` starts a new shell that does not inherit `$EDITOR` from the user's shell, so key bindings pass `--editor` explicitly. It can still expand `#{pane_id}`, which is why tmux needs no extra state to find the target pane.

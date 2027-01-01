@@ -190,7 +190,9 @@ describe("Editor Module", () => {
 
       const args = await editorArgs();
       expect(args).toHaveLength(1);
-      expect(dirname(args[0] as string)).toBe(join(tempDir.dir, "editprompt-prompts"));
+      expect(dirname(args[0] as string)).toBe(
+        join(tempDir.dir, "state", "editprompt", "prompts", String(process.pid)),
+      );
       expect(await editorEnv()).toBe("1");
     });
 
