@@ -1,8 +1,14 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Stops shortcuts that make tests pass without testing the real thing (module mocks, fixed sleeps, ...).
+  // The "restriction" preset is left out: it bans prose comments and the test/ directory layout
+  "extends": ["./node_modules/@interfere/landmines/configs/recommended.json"],
   "plugins": null,
   "categories": {},
-  "rules": {},
+  "rules": {
+    // Each test starts its own processes on purpose, so that tests cannot affect each other
+    "landmines/no-cold-start-in-test": "off"
+  },
   "settings": {
     "jsx-a11y": {
       "polymorphicPropName": null,
@@ -36,5 +42,5 @@
     "builtin": true
   },
   "globals": {},
-  "ignorePatterns": ["opensrc/**", "claude-plugin/**"]
+  "ignorePatterns": [".mywork/**", "opensrc/**", "claude-plugin/**"]
 }

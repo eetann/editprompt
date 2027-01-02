@@ -1,0 +1,3 @@
+[install]
+# npm のサプライチェーン攻撃対策: 公開から3日未満のバージョンは入れない（~/.bunfig.toml の設定は効かないのでここに書く）
+minimumReleaseAge = 259200

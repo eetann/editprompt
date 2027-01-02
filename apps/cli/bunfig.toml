@@ -1,0 +1,6 @@
+[install]
+# Bun reads only the bunfig.toml of the current directory, so repeat the root setting for `bun add` run here
+minimumReleaseAge = 259200
+
+[test]
+root = "./test"

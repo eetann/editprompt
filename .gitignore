@@ -44,3 +44,7 @@ dist
 **/.vitepress/cache
 
 /opensrc/
+
+# Copied from the root by prepack
+/apps/cli/README.md
+/apps/cli/LICENSE
