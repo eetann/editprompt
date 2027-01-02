@@ -1,5 +1,7 @@
 [tools]
 node = "26"
+# Secret scanner run by the lefthook pre-commit hook. cloud-setup.sh also reads the version from this line
+"aqua:betterleaks/betterleaks" = "2.0.3"
 
 [env]
 COMMIT_MESSAGE_ENGLISH = 1

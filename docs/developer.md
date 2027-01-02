@@ -15,6 +15,8 @@ bun run typecheck
 
 Run these at the repository root. The repository is a bun workspace: the CLI, which is the published `editprompt` package, is in `apps/cli`, and code used by two or more apps goes in `packages/`.
 
+`bun install` also sets up a pre-commit hook that scans the staged changes for secrets with Betterleaks. It needs [mise](https://mise.jdx.dev/): run `mise install` once to get the version pinned in `mise.toml`.
+
 For the architecture and the rules the code relies on, see [AGENTS.md](../AGENTS.md). For the multiplexer constraints behind the implementation, see [modes.md](modes.md).
 
 ### 💻 Trying a Local Build

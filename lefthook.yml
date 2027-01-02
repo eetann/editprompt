@@ -1,0 +1,11 @@
+# Git hook の設定。bun install 時に lefthook が .git/hooks に反映する
+pre-commit:
+  jobs:
+    # トークン・API キーなどのシークレットがコミットに入らないよう、ステージした差分を betterleaks で走査する。
+    # 版は mise.toml の [tools] で固定している。秘密でない値で止まったら、その行に betterleaks:allow とコメントを書く
+    - name: secrets
+      run: git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | mise exec -- betterleaks stdin --git-diff --redact --no-banner --log-level warn
+    # 使われていないコード・複雑すぎる関数・重複が、このコミットで増えていないか fallow で調べる（前からあるものでは止めない。重複は警告だけ）
+    # fallow を devDependencies に入れたリポジトリだけで動く。最初のコミットは比べる相手がないので飛ばす
+    - name: fallow
+      run: '[ ! -x node_modules/.bin/fallow ] || ! git rev-parse -q --verify HEAD >/dev/null || mise exec -- node_modules/.bin/fallow audit --staged'
