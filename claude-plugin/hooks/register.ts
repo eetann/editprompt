@@ -109,6 +109,15 @@ function handleEvent($: EngineInterface, line: string): void {
   });
 }
 
+/**
+ * Picks the line of stderr that says what went wrong. An uncaught error in
+ * Node.js ends with the Node.js version, so the last line is only a fallback.
+ */
+function summarizeStderr(stderr: string): string {
+  const lines = stderr.trim().split("\n");
+  return lines.find((line) => /^\w*Error\b.*:/.test(line)) ?? lines[lines.length - 1] ?? "";
+}
+
 async function runBridge($: EngineInterface): Promise<void> {
   let argv = [...command, "bridge"];
   let stdout = "";
@@ -122,10 +131,9 @@ async function runBridge($: EngineInterface): Promise<void> {
       if (step.done) {
         if (step.value.code !== 0 && step.value.code !== null) {
           const exited = `bridge exited with ${step.value.code}`;
-          const lines = stderr.trim().split("\n");
           await warn(
             $,
-            lines[lines.length - 1] || exited,
+            summarizeStderr(stderr) || exited,
             `${argv.join(" ")}: ${exited}\n${stderr.trim()}`,
           );
         }
