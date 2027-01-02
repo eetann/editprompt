@@ -33,3 +33,7 @@ bind -n M-q run-shell '\
 ```
 
 For other terminals and editor integrations, replace `editprompt` with `node ~/path/to/editprompt/apps/cli/dist/index.js` the same way.
+
+### 🚀 Releasing
+
+`bun run release` pushes a `v*` tag, and the workflow then stages the package on npm. It is not public until a maintainer approves it with 2FA under Staged Packages on [npmjs.com](https://www.npmjs.com/package/editprompt/access). The GitHub Release is created before that approval.

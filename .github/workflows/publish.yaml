@@ -5,25 +5,28 @@ on:
     tags:
       - "v*"
 
-jobs:
-  publish:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write # for OIDC
+# Each job adds only what it needs
+permissions:
+  contents: read
 
+jobs:
+  # Runs code from dependencies, so it must not be able to publish (no id-token)
+  build:
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Setup Node
+        # Keep in step with mise.toml
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
         with:
           node-version: "26.x"
-          registry-url: "https://registry.npmjs.org"
 
       - name: Verify tag matches package.json version
         # Prevent publishing when the tag and package.json version differ
@@ -36,7 +39,13 @@ jobs:
           fi
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Run lint
+        run: bun run lint
+
+      - name: Run typecheck
+        run: bun run typecheck
 
       - name: Run tests
         run: bun run test
@@ -46,15 +55,62 @@ jobs:
 
       - name: Lint package contents (publint)
         # Catch mistakes in exports, bin and files before publishing
-        run: bunx publint@0.3.24
+        run: bunx --no-install publint apps/cli
+
+      - name: Pack
+        run: npm pack --pack-destination "$RUNNER_TEMP"
         working-directory: apps/cli
 
-      - name: Publish to npm
-        # Authentication will be done via OIDC, not NPM_TOKEN
-        run: npm publish --provenance --access public
-        working-directory: apps/cli
+      - name: Upload the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/*.tgz
+          if-no-files-found: error
+
+  # Can get an npm credential, so it runs nothing from the repository or its dependencies
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    # Also registered in the Trusted Publisher settings on npm
+    environment:
+      name: npm
+    permissions:
+      id-token: write # for OIDC
+
+    steps:
+      - name: Setup Node
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: "26.x"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+
+      - name: Pin npm
+        # `npm stage` needs a recent npm. Update the version by hand.
+        run: npm install -g --ignore-scripts npm@12.1.0
+
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: package
+
+      - name: Stage publish to npm
+        # Authentication is done via OIDC, not NPM_TOKEN.
+        # Nothing is public until a maintainer approves it on npmjs.com with 2FA.
         # In Bun, there is no `provenance`, so use npm
         # https://github.com/oven-sh/bun/issues/15601
+        run: npm stage publish ./package/*.tgz --provenance --access public
+
+      - name: Summary
+        run: |
+          {
+            echo "### Staged ${GITHUB_REF_NAME}"
+            echo
+            echo "Not published yet. Check the contents and approve it with 2FA:"
+            echo "<https://www.npmjs.com/package/editprompt/access>"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   changelog:
     needs: publish
@@ -62,15 +118,20 @@ jobs:
     permissions:
       contents: write # for creating releases
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Checkout code
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           fetch-depth: 0
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
+      - name: Install dependencies
+        # changelogithub gets a write token, so use the version in bun.lock
+        run: bun install --frozen-lockfile --ignore-scripts
+
       - name: Create GitHub Release
-        run: bunx changelogithub@0.12
+        run: bunx --no-install changelogithub
         env:
           # Automatically provided by GitHub Actions
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

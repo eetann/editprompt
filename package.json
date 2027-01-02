@@ -19,9 +19,11 @@
   "devDependencies": {
     "@interfere/landmines": "^0.5.0",
     "bumpp": "^12.3.0",
+    "changelogithub": "15.0.5",
     "oxfmt": "^0.85.0",
     "oxlint": "^1.100.0",
     "oxlint-tsgolint": "^7.1.2000",
+    "publint": "0.3.24",
     "typescript": "^7.1.2"
   }
 }
