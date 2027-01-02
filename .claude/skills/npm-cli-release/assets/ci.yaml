@@ -40,8 +40,9 @@ jobs:
         run: bun run build
 
       - name: Test
-        run: bun test
+        run: bun run test
 
       - name: Lint package contents (publint)
-        # exports・bin・filesの間違いを、公開する前に見つける
-        run: bunx publint@0.3.24
+        # exports・bin・filesの間違いを、公開する前に見つける。
+        # --no-installで、bun.lockに固定した版だけを使う
+        run: bunx --no-install publint
